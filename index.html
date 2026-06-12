@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <!-- Mobile-first: korrekte Skalierung auf dem Handy, kein Zoomen nötig -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Für dich 💌</title>
+
+  <style>
+    /* ==========================================================
+       GRUNDLAYOUT & FARBEN (Pastell: Rosa, Flieder, Creme)
+       ========================================================== */
+    :root {
+      --rosa:        #f8c8dc;
+      --rosa-dunkel: #e3719b;
+      --flieder:     #d9c2f0;
+      --creme:       #fff6ec;
+      --text:        #7a4a63;
+      --gold:        #d4a946;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;            /* keine Scrollbalken, alles passiert im Viewport */
+      touch-action: manipulation;  /* verhindert Doppeltipp-Zoom auf Android */
+    }
+
+    body {
+      font-family: Georgia, "Times New Roman", serif;
+      background: linear-gradient(160deg, var(--creme) 0%, var(--rosa) 55%, var(--flieder) 100%);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      /* dvh = dynamische Viewport-Höhe, wichtig für mobile Browser-Leisten */
+      min-height: 100vh;
+      min-height: 100dvh;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    /* Ansichten (Start / Schloss) übereinander, jeweils ein-/ausblendbar */
+    .ansicht {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 480px;            /* sieht auch am Desktop nicht zerrissen aus */
+      padding: 24px;
+    }
+    .versteckt { display: none !important; }
+
+    /* ==========================================================
+       FALLENDE BLÜTENBLÄTTER (Hintergrund)
+       ========================================================== */
+    #blueten {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;        /* Blüten blockieren keine Touches */
+      overflow: hidden;
+    }
+    .bluete {
+      position: absolute;
+      top: -10vh;
+      font-size: 22px;
+      opacity: 0.7;
+      animation: bluete-fallen linear infinite;
+      will-change: transform;
+    }
+    @keyframes bluete-fallen {
+      0%   { transform: translateY(0)     translateX(0)    rotate(0deg); }
+      25%  { transform: translateY(30vh)  translateX(4vw)  rotate(90deg); }
+      50%  { transform: translateY(60vh)  translateX(-3vw) rotate(180deg); }
+      75%  { transform: translateY(90vh)  translateX(4vw)  rotate(270deg); }
+      100% { transform: translateY(120vh) translateX(0)    rotate(360deg); }
+    }
+
+    /* ==========================================================
+       STARTANSICHT: Überschrift, Gedicht, Buttons
+       ========================================================== */
+    .deko-blumen {
+      font-size: 30px;
+      letter-spacing: 8px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      margin-bottom: 26px;
+      color: var(--rosa-dunkel);
+    }
+
+    /* Gedichtzeilen: starten unsichtbar, werden per JS nacheinander eingeblendet */
+    .gedicht-zeile {
+      font-size: 1.15rem;
+      line-height: 2.1;
+      font-style: italic;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 1.2s ease, transform 1.2s ease;
+    }
+    .gedicht-zeile.sichtbar {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Button-Bereich erscheint erst nach der letzten Gedichtzeile */
+    #buttons {
+      margin-top: 36px;
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      opacity: 0;
+      transition: opacity 1.2s ease;
+    }
+    #buttons.sichtbar { opacity: 1; }
+
+    button {
+      font-family: inherit;
+      font-size: 1.25rem;
+      padding: 16px 34px;          /* große Touch-Fläche */
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(122, 74, 99, 0.25);
+      transition: transform 0.25s ease;
+    }
+
+    #ja-button {
+      background: linear-gradient(135deg, var(--rosa-dunkel), #ff8fb6);
+      color: white;
+    }
+
+    #nein-button {
+      background: white;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    /* Wackel-Animation, falls "Nein" doch getroffen wird */
+    @keyframes wackeln {
+      0%, 100% { rotate: 0deg; }
+      20% { rotate: -8deg; }
+      40% { rotate: 8deg; }
+      60% { rotate: -6deg; }
+      80% { rotate: 6deg; }
+    }
+    #nein-button.wackelt { animation: wackeln 0.45s ease; }
+
+    /* ==========================================================
+       HERZREGEN (nach Klick auf "Ja")
+       ========================================================== */
+    #herzregen {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .herz {
+      position: absolute;
+      top: -8vh;
+      animation: herz-fallen linear forwards;
+      will-change: transform;
+    }
+    @keyframes herz-fallen {
+      0%   { transform: translateY(0)     rotate(-10deg); opacity: 1; }
+      80%  { opacity: 1; }
+      100% { transform: translateY(115vh) rotate(15deg);  opacity: 0; }
+    }
+
+    /* ==========================================================
+       SCHLOSS-ANSICHT (Liebesschloss als SVG)
+       ========================================================== */
+    #schlossansicht h2 {
+      font-size: 1.5rem;
+      color: var(--rosa-dunkel);
+      margin-bottom: 18px;
+    }
+
+    #schloss-svg {
+      width: min(70vw, 280px);
+      height: auto;
+      filter: drop-shadow(0 8px 18px rgba(122, 74, 99, 0.35));
+    }
+
+    /* Der Bügel startet "offen" (nach oben geschoben) und klappt zu */
+    #buegel {
+      transform: translateY(-34px);
+      transition: transform 0.9s cubic-bezier(0.34, 1.4, 0.64, 1); /* kleiner Bounce = "Klick" */
+    }
+    #schloss-svg.geschlossen #buegel { transform: translateY(0); }
+
+    /* Kurzer Puls des ganzen Schlosses beim Einrasten */
+    @keyframes einrasten {
+      0%   { scale: 1; }
+      50%  { scale: 1.06; }
+      100% { scale: 1; }
+    }
+    #schloss-svg.geschlossen { animation: einrasten 0.4s ease 0.85s; }
+
+    /* "Klick!"-Effekt: blitzt kurz neben dem Schloss auf */
+    #klick-effekt {
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: var(--gold);
+      opacity: 0;
+      height: 1.4em;
+    }
+    #klick-effekt.zeigen { animation: klick-blitz 1.2s ease 0.9s; }
+    @keyframes klick-blitz {
+      0%   { opacity: 0; scale: 0.5; }
+      30%  { opacity: 1; scale: 1.2; }
+      100% { opacity: 0; scale: 1; }
+    }
+
+    #schloss-text {
+      margin-top: 14px;
+      font-size: 1.2rem;
+      font-style: italic;
+      opacity: 0;
+      transition: opacity 1.5s ease 1.2s;   /* erscheint nach dem Zuschnappen */
+    }
+    #schloss-text.sichtbar { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- Hintergrund: fallende Blütenblätter (werden per JS erzeugt) -->
+  <div id="blueten"></div>
+
+  <!-- Container für den Herzregen nach dem "Ja" -->
+  <div id="herzregen"></div>
+
+  <!-- ==========================================================
+       ANSICHT 1: Startseite mit Gedicht und Frage
+       ========================================================== -->
+  <main class="ansicht" id="startansicht">
+    <div class="deko-blumen">🌸 🌷 🌸</div>
+    <h1>My Dear Mia 😚</h1>
+
+    <div id="gedicht">
+      <!-- GEDICHT HIER AUSTAUSCHEN -->
+      <!-- Jede Zeile ist ein eigenes <p>. Du kannst Zeilen ändern,
+           hinzufügen oder löschen – die Animation passt sich automatisch an. -->
+      <p class="gedicht-zeile">You spat your lunch, I let one fly,</p>
+      <p class="gedicht-zeile">yet here we are, you and I.</p>
+      <p class="gedicht-zeile">We're way past shame, so let's be true:</p>
+      <p class="gedicht-zeile">will you be mine? 'Cause I want you 😏</p>
+      <!-- ENDE GEDICHT -->
+    </div>
+
+    <div id="buttons">
+      <button id="ja-button">Yes 😍</button>
+      <button id="nein-button">No 🥺</button>
+    </div>
+  </main>
+
+  <!-- ==========================================================
+       ANSICHT 2: Das Liebesschloss (nach dem "Ja" / bei erneutem Besuch)
+       ========================================================== -->
+  <main class="ansicht versteckt" id="schlossansicht">
+    <h2 id="schloss-ueberschrift">Good Girl 🥰</h2>
+
+    <!-- Das Schloss als Inline-SVG, damit Namen & Datum als Text darauf stehen -->
+    <svg id="schloss-svg" viewBox="0 0 200 270" xmlns="http://www.w3.org/2000/svg" aria-label="Liebesschloss">
+      <defs>
+        <linearGradient id="schloss-gold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%"  stop-color="#f3d27e"/>
+          <stop offset="50%" stop-color="#d4a946"/>
+          <stop offset="100%" stop-color="#b8902f"/>
+        </linearGradient>
+        <linearGradient id="buegel-silber" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%"  stop-color="#9a9a9a"/>
+          <stop offset="50%" stop-color="#e8e8e8"/>
+          <stop offset="100%" stop-color="#9a9a9a"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Bügel (klappt per CSS-Animation zu) -->
+      <path id="buegel" d="M 62 140 V 78 a 38 38 0 0 1 76 0 V 140"
+            fill="none" stroke="url(#buegel-silber)" stroke-width="14" stroke-linecap="round"/>
+
+      <!-- Schlosskörper -->
+      <rect x="32" y="118" width="136" height="138" rx="20" fill="url(#schloss-gold)"
+            stroke="#a07d28" stroke-width="3"/>
+
+      <!-- Kleines Herz als Schlüsselloch -->
+      <path d="M 100 222 c -8 -9 -16 -14 -16 -22 a 8.5 8.5 0 0 1 16 -4 a 8.5 8.5 0 0 1 16 4 c 0 8 -8 13 -16 22 z"
+            fill="#7a5a1e" opacity="0.85"/>
+
+      <!-- GRAVUR: Namen & Datum (Datum wird per JS eingesetzt) -->
+      <text x="100" y="160" text-anchor="middle" font-family="Georgia, serif"
+            font-size="21" font-style="italic" fill="#5e4413" font-weight="bold">M &amp; R</text>
+      <text id="schloss-datum" x="100" y="188" text-anchor="middle"
+            font-family="Georgia, serif" font-size="16" fill="#5e4413"></text>
+    </svg>
+
+    <div id="klick-effekt">✨ Klick! ✨</div>
+
+    <!-- Text unter dem Schloss (wird je nach Situation per JS gesetzt) -->
+    <p id="schloss-text">Ich hoffe dir ist jetzt nicht alt zu übel. 🥺</p>
+  </main>
+
+  <script>
+    "use strict";
+
+    /* ==========================================================
+       TEXTE ZUM ANPASSEN
+       ========================================================== */
+
+    // Freche Sprüche des Nein-Buttons – mit jedem Fluchtversuch der nächste.
+    const NEIN_SPRUECHE = [
+      "Sicher? 🥺",
+      "Überleg nochmal 😏",
+      "Das glaubst du doch selbst nicht 😘",
+      "Niemals! 🫣",
+      "Gib's auf 👀",
+    ];
+
+    const TEXT_FRISCH_VERLIEBT = "Ich hoffe dir ist nicht alt zu übel jetzt. 🥺";   // direkt nach dem "Ja"
+    const SEKUNDEN_PRO_ZEILE   = 1.8;                            // Abstand der Gedichtzeilen
+
+    /* ==========================================================
+       ELEMENTE
+       ========================================================== */
+    const startAnsicht   = document.getElementById("startansicht");
+    const schlossAnsicht = document.getElementById("schlossansicht");
+    const buttonsDiv     = document.getElementById("buttons");
+    const jaButton       = document.getElementById("ja-button");
+    const neinButton     = document.getElementById("nein-button");
+    const schlossSvg     = document.getElementById("schloss-svg");
+    const schlossDatum   = document.getElementById("schloss-datum");
+    const schlossText    = document.getElementById("schloss-text");
+
+    /* ==========================================================
+       HILFSFUNKTION: Datum als TT.MM.JJJJ (deutsch)
+       ========================================================== */
+    function datumFormatieren(datum) {
+      return datum.toLocaleDateString("de-DE", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+      });
+    }
+
+    /* ==========================================================
+       BLÜTENBLÄTTER im Hintergrund (dezent, performant)
+       ========================================================== */
+    function bluetenStarten() {
+      const container = document.getElementById("blueten");
+      const symbole = ["🌸", "🌷", "💮", "🌺"];
+      const ANZAHL = 12; // bewusst wenige, damit es auch auf älteren Handys flüssig läuft
+
+      for (let i = 0; i < ANZAHL; i++) {
+        const b = document.createElement("span");
+        b.className = "bluete";
+        b.textContent = symbole[Math.floor(Math.random() * symbole.length)];
+        b.style.left = Math.random() * 100 + "vw";
+        b.style.fontSize = 14 + Math.random() * 14 + "px";
+        b.style.animationDuration = 9 + Math.random() * 9 + "s";
+        b.style.animationDelay = -Math.random() * 18 + "s"; // negativ = Blüten sind sofort verteilt
+        container.appendChild(b);
+      }
+    }
+
+    /* ==========================================================
+       GEDICHT: Zeilen nacheinander einblenden, danach die Buttons
+       ========================================================== */
+    function gedichtStarten() {
+      const zeilen = document.querySelectorAll(".gedicht-zeile");
+      zeilen.forEach((zeile, i) => {
+        setTimeout(() => zeile.classList.add("sichtbar"), 800 + i * SEKUNDEN_PRO_ZEILE * 1000);
+      });
+      // Buttons nach der letzten Zeile zeigen
+      setTimeout(() => buttonsDiv.classList.add("sichtbar"),
+                 800 + zeilen.length * SEKUNDEN_PRO_ZEILE * 1000);
+    }
+
+    /* ==========================================================
+       DER FLIEHENDE NEIN-BUTTON
+       Wichtig fürs Handy: Wir reagieren schon auf "touchstart" /
+       "pointerdown" IN DER NÄHE des Buttons – nicht erst auf Klick.
+       ========================================================== */
+    const FLUCHT_RADIUS = 70;   // px Abstand, ab dem der Button flieht
+    const RAND = 12;            // Mindestabstand zum Bildschirmrand
+    let fluchtZaehler = 0;
+    let letzteFlucht = 0;       // Zeitstempel, verhindert Doppel-Zählung
+
+    // Prüft, ob ein Punkt (x,y) nahe am Nein-Button ist
+    function istNaheAmNein(x, y) {
+      const r = neinButton.getBoundingClientRect();
+      return x > r.left  - FLUCHT_RADIUS && x < r.right  + FLUCHT_RADIUS &&
+             y > r.top   - FLUCHT_RADIUS && y < r.bottom + FLUCHT_RADIUS;
+    }
+
+    // Prüft, ob zwei Rechtecke sich überlappen (mit Sicherheitsabstand)
+    function ueberlappt(a, b, abstand) {
+      return !(a.right + abstand < b.left || a.left - abstand > b.right ||
+               a.bottom + abstand < b.top || a.top - abstand > b.bottom);
+    }
+
+    // Lässt den Nein-Button an eine zufällige, erreichbare Position springen
+    function neinFliehen() {
+      const jetzt = Date.now();
+      if (jetzt - letzteFlucht < 250) return;  // gegen doppelte Events (touch + pointer)
+      letzteFlucht = jetzt;
+      fluchtZaehler++;
+
+      // 1) Spruch wechseln (beim letzten Spruch bleiben)
+      const spruchIndex = Math.min(fluchtZaehler - 1, NEIN_SPRUECHE.length - 1);
+      neinButton.textContent = NEIN_SPRUECHE[spruchIndex];
+
+      // 2) Nein-Button schrumpft, Ja-Button wächst
+      const neinSkalierung = Math.max(0.25, Math.pow(0.82, fluchtZaehler));
+      const jaSkalierung   = Math.min(1.8, 1 + fluchtZaehler * 0.13);
+      neinButton.style.transform = "scale(" + neinSkalierung + ")";
+      jaButton.style.transform   = "scale(" + jaSkalierung + ")";
+
+      // Nach dem letzten Spruch: praktisch unklickbar winzig
+      if (fluchtZaehler > NEIN_SPRUECHE.length) {
+        neinButton.style.transform = "scale(0.18)";
+        neinButton.style.opacity = "0.6";
+      }
+
+      // 3) Neue Position suchen: immer im Viewport, nie über dem Ja-Button
+      neinButton.style.position = "fixed";
+      neinButton.style.zIndex = "10";
+      const jaRect = jaButton.getBoundingClientRect();
+      const breite = neinButton.getBoundingClientRect().width;
+      const hoehe  = neinButton.getBoundingClientRect().height;
+      const maxX = Math.max(RAND, window.innerWidth  - breite - RAND);
+      const maxY = Math.max(RAND, window.innerHeight - hoehe  - RAND);
+
+      let x, y;
+      for (let versuch = 0; versuch < 40; versuch++) {
+        x = RAND + Math.random() * (maxX - RAND);
+        y = RAND + Math.random() * (maxY - RAND);
+        const neuesRect = { left: x, top: y, right: x + breite, bottom: y + hoehe };
+        if (!ueberlappt(neuesRect, jaRect, 24)) break; // gute Position gefunden
+      }
+      neinButton.style.left = x + "px";
+      neinButton.style.top  = y + "px";
+    }
+
+    // Frühe Reaktion: Finger nähert sich → Button flieht, bevor er getroffen wird
+    function fruehErkennung(ev) {
+      if (!buttonsDiv.classList.contains("sichtbar")) return;
+      const punkt = ev.touches ? ev.touches[0] : ev;
+      if (istNaheAmNein(punkt.clientX, punkt.clientY)) {
+        // Klick auf den Button selbst verhindern
+        if (ev.cancelable) ev.preventDefault();
+        neinFliehen();
+      }
+    }
+    document.addEventListener("touchstart",  fruehErkennung, { capture: true, passive: false });
+    document.addEventListener("pointerdown", fruehErkennung, { capture: true });
+
+    // Desktop-Bonus: Auch bei Maus-Hover flieht der Button
+    neinButton.addEventListener("pointerenter", (ev) => {
+      if (ev.pointerType === "mouse") neinFliehen();
+    });
+
+    // Falls sie es DOCH schafft zu klicken: wackeln + fliehen.
+    // Ein "Nein" wird niemals akzeptiert oder gespeichert. 😏
+    neinButton.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      neinButton.classList.remove("wackelt");
+      void neinButton.offsetWidth; // Animation neu starten (Reflow-Trick)
+      neinButton.classList.add("wackelt");
+      letzteFlucht = 0;            // Flucht trotz Entprellung erlauben
+      neinFliehen();
+    });
+
+    /* ==========================================================
+       HERZREGEN nach dem "Ja"
+       ========================================================== */
+    function herzregenStarten(dauerMs) {
+      const container = document.getElementById("herzregen");
+      const herzen = ["💖", "💕", "💗", "🩷", "❤️", "😚", "😏"];
+      const ANZAHL = 55;
+
+      for (let i = 0; i < ANZAHL; i++) {
+        const h = document.createElement("span");
+        h.className = "herz";
+        h.textContent = herzen[Math.floor(Math.random() * herzen.length)];
+        h.style.left = Math.random() * 96 + "vw";
+        h.style.fontSize = 16 + Math.random() * 30 + "px";
+        h.style.animationDuration = 2.2 + Math.random() * 2 + "s";
+        h.style.animationDelay = Math.random() * (dauerMs / 1000 - 2) + "s";
+        container.appendChild(h);
+      }
+      // Container nach dem Regen aufräumen
+      setTimeout(() => { container.innerHTML = ""; }, dauerMs + 4500);
+    }
+
+    /* ==========================================================
+       SCHLOSS-ANSICHT zeigen
+       sofort = true  → ohne Schließ-Animation (erneuter Besuch)
+       ========================================================== */
+    function schlossZeigen(datumText, untertext, ueberschrift, sofort) {
+      startAnsicht.classList.add("versteckt");
+      schlossAnsicht.classList.remove("versteckt");
+
+      schlossDatum.textContent = datumText;
+      schlossText.textContent = untertext;
+      document.getElementById("schloss-ueberschrift").textContent = ueberschrift;
+
+      if (sofort) {
+        // Bügel ohne Animation direkt geschlossen darstellen
+        schlossSvg.style.transition = "none";
+        document.getElementById("buegel").style.transition = "none";
+        schlossSvg.classList.add("geschlossen");
+        schlossSvg.style.animation = "none";
+        schlossText.style.transition = "opacity 1s ease";
+        schlossText.classList.add("sichtbar");
+      } else {
+        // Kurz warten, dann zuschnappen lassen ("Klick!")
+        setTimeout(() => {
+          schlossSvg.classList.add("geschlossen");
+          document.getElementById("klick-effekt").classList.add("zeigen");
+          schlossText.classList.add("sichtbar");
+        }, 600);
+      }
+    }
+
+    /* ==========================================================
+       KLICK AUF "JA" 💖
+       ========================================================== */
+    jaButton.addEventListener("click", () => {
+      const heute = new Date();
+      const datumText = datumFormatieren(heute);
+
+      // Antwort dauerhaft speichern (für den nächsten Besuch)
+      try {
+        localStorage.setItem("jaGeklickt", "ja");
+        localStorage.setItem("jaDatum", datumText);
+      } catch (e) { /* localStorage evtl. blockiert – Seite funktioniert trotzdem */ }
+
+      // Nein-Button sofort verschwinden lassen, Herzregen starten
+      neinButton.style.display = "none";
+      jaButton.disabled = true;
+      const REGEN_DAUER = 3500;
+      herzregenStarten(REGEN_DAUER);
+
+      // Nach dem Herzregen das Schloss zeigen
+      setTimeout(() => {
+        schlossZeigen(datumText, TEXT_FRISCH_VERLIEBT, "Good Girl 🥰", false);
+      }, REGEN_DAUER);
+    });
+
+    /* ==========================================================
+       START: Wurde "Ja" schon geklickt?
+       ========================================================== */
+    bluetenStarten();
+
+    let bereitsJa = false;
+    let gespeichertesDatum = "";
+    try {
+      bereitsJa = localStorage.getItem("jaGeklickt") === "ja";
+      gespeichertesDatum = localStorage.getItem("jaDatum") || "";
+    } catch (e) { /* localStorage nicht verfügbar */ }
+
+    if (bereitsJa) {
+      // Erneuter Besuch: direkt das geschlossene Schloss zeigen
+      schlossZeigen(
+        gespeichertesDatum,
+        "Zusammen seit dem " + gespeichertesDatum + " ♥️",
+        "M & R",
+        true
+      );
+    } else {
+      // Erster Besuch: Gedicht Zeile für Zeile einblenden
+      gedichtStarten();
+    }
+  </script>
+</body>
+</html>
